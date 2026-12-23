@@ -1,35 +1,46 @@
 import type { Booking } from '../api/client'
+import { formatPlayers, formatSlot } from '../format'
 
 interface Props {
+  title: string
   bookings: Booking[]
-  onCancel: (id: number) => void
+  onCancel: (id: string) => void
 }
 
-const fmt = new Intl.DateTimeFormat('da-DK', { dateStyle: 'medium', timeStyle: 'short' })
-const timeFmt = new Intl.DateTimeFormat('da-DK', { timeStyle: 'short' })
+export function BookingList({ title, bookings, onCancel }: Props) {
+  const upcoming = bookings.filter((b) => !b.hasEnded)
+  const past = bookings.filter((b) => b.hasEnded).reverse()
 
-export function BookingList({ bookings, onCancel }: Props) {
+  function renderBooking(b: Booking, canCancel: boolean) {
+    return (
+      <li key={b.id}>
+        <div>
+          <strong>{b.golfSimulatorName}</strong> · {formatPlayers(b.players)}
+          <div className="muted">{formatSlot(b, b.timeZone)}</div>
+        </div>
+        {canCancel && (
+          <button className="secondary" onClick={() => onCancel(b.id)}>
+            Cancel
+          </button>
+        )}
+      </li>
+    )
+  }
+
   return (
     <section className="card">
-      <h2>Upcoming bookings</h2>
-      {bookings.length === 0 ? (
-        <p className="muted">No bookings yet.</p>
+      <h2>{title}</h2>
+      <h3>Upcoming</h3>
+      {upcoming.length === 0 ? (
+        <p className="muted">No upcoming bookings.</p>
       ) : (
-        <ul className="bookings">
-          {bookings.map((b) => (
-            <li key={b.id}>
-              <div>
-                <strong>{b.bayName}</strong> · {b.customerName} · {b.players} players
-                <div className="muted">
-                  {fmt.format(new Date(b.startUtc))} to {timeFmt.format(new Date(b.endUtc))}
-                </div>
-              </div>
-              <button className="secondary" onClick={() => onCancel(b.id)}>
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ul className="bookings">{upcoming.map((b) => renderBooking(b, true))}</ul>
+      )}
+      {past.length > 0 && (
+        <>
+          <h3>Past</h3>
+          <ul className="bookings">{past.map((b) => renderBooking(b, false))}</ul>
+        </>
       )}
     </section>
   )

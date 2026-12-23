@@ -22,16 +22,40 @@ body { margin: 0; }
 }
 .hero h1 { margin: 0 0 0.25rem; font-size: 2.2rem; }
 .hero p { margin: 0; opacity: 0.85; }
+.account { display: flex; justify-content: center; align-items: center; gap: 0.75rem; margin-top: 1rem; }
+.account button { background: transparent; border: 1px solid currentColor; padding: 0.35rem 0.7rem; }
+.account button:hover { background: rgb(255 255 255 / 0.15); }
+
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+.tabs button {
+  background: none;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 0.85rem 1rem;
+}
+.tabs button:hover { color: var(--green); }
+.tabs button[aria-current='page'] { color: var(--green); border-bottom-color: var(--green); }
 
 main {
-  max-width: 1000px;
+  max-width: 720px;
   margin: 2rem auto;
   padding: 0 1rem;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
-  align-items: start;
 }
+main.wide { max-width: 1400px; }
+main.full { max-width: none; margin: 0; padding: 0; gap: 0; }
+main.full > .banner { border-radius: 0; text-align: center; }
 
 .card {
   background: var(--card);
@@ -40,10 +64,54 @@ main {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 .card h2 { margin-top: 0; font-size: 1.25rem; }
+.card h3 { margin: 1rem 0 0.25rem; font-size: 1rem; }
+.details { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.25rem; margin: 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
 
 .form { display: flex; flex-direction: column; gap: 0.85rem; }
 .form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.9rem; font-weight: 500; }
-.row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.slots { border: none; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.slots legend { padding: 0; font-size: 0.9rem; font-weight: 500; }
+.slots p { margin: 0; }
+.week-nav { display: flex; justify-content: space-between; }
+.days { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.2rem, 1fr)); gap: 0.35rem; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.35rem; }
+button.plain { background: none; color: var(--green); padding: 0; }
+button.choice { background: none; color: var(--text); border: 1px solid #cfd6d1; padding: 0.4rem 0.25rem; font-size: 0.9rem; }
+button.choice small { display: block; font-weight: 400; }
+button.choice:not(:disabled):hover { border-color: var(--green); }
+button.choice[aria-pressed='true'] { background: var(--green); border-color: var(--green); color: #fff; }
+
+.this-week { margin: 0.25rem 0 1rem; text-align: center; font-size: 0.9rem; }
+.calendar { overflow-x: auto; }
+.calendar table { width: 100%; min-width: 960px; table-layout: fixed; border-collapse: collapse; }
+.calendar th, .calendar td { border: 1px solid #e1e6e2; padding: 0.3rem; vertical-align: top; }
+.calendar th { font-size: 0.9rem; font-weight: 600; }
+.calendar th small { display: block; font-weight: 400; }
+.calendar th[aria-current='date'] { background: var(--green); color: #fff; }
+.calendar tr > :first-child { position: sticky; left: 0; width: 5.5rem; background: var(--card); }
+.calendar tbody th { color: var(--muted); font-size: 0.8rem; font-weight: 500; text-align: left; }
+.calendar td { height: 3rem; }
+button.booking {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  background: #e3f0e8;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.booking + button.booking { margin-top: 0.3rem; }
+button.booking > * { display: block; }
+button.booking:hover { background: #cfe5d8; }
+button.booking.ended { background: #eceeeb; color: var(--muted); }
+
+dialog { width: min(26rem, calc(100% - 2rem)); border: none; color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.dialog-actions { display: flex; justify-content: space-between; margin-top: 1.5rem; }
 
 input, select {
   font: inherit;
@@ -62,9 +130,12 @@ button {
   color: #fff;
   cursor: pointer;
 }
-button:hover { background: var(--green-dark); }
+/* :where keeps this weaker than the button styles with a class, which have their own background. */
+:where(button):hover { background: var(--green-dark); }
 button:disabled { opacity: 0.6; cursor: default; }
 button.secondary { background: transparent; color: var(--red); border: 1px solid currentColor; padding: 0.35rem 0.7rem; }
+button.secondary:hover { background: #fdecea; }
+button.link { background: none; color: var(--green); padding: 0; text-decoration: underline; }
 
 .bookings { list-style: none; padding: 0; margin: 0; }
 .bookings li {
@@ -79,4 +150,6 @@ button.secondary { background: transparent; color: var(--red); border: 1px solid
 
 .muted { color: var(--muted); font-size: 0.9rem; }
 .error { color: var(--red); margin: 0; }
-.banner { grid-column: 1 / -1; background: #fdecea; padding: 0.75rem 1rem; border-radius: 8px; }
+.success { color: var(--green-dark); margin: 0; }
+.form > .muted { margin: 0; }
+.banner { background: #fdecea; padding: 0.75rem 1rem; border-radius: 8px; }

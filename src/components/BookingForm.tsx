@@ -1,99 +1,117 @@
 import { useState, type FormEvent } from 'react'
-import { api, type Bay, type Booking } from '../api/client'
+import { api, type Booking, type GolfSimulator, type TimeSlot, type User } from '../api/client'
+import { formatSlot } from '../format'
+import { TimeSlotPicker } from './TimeSlotPicker'
 
 interface Props {
-  bays: Bay[]
+  simulators: GolfSimulator[]
+  user: User | null
+  /** Changes when a booking was cancelled, so the free times are loaded again. */
+  cancelCount: number
   onBooked: (booking: Booking) => void
 }
 
-export function BookingForm({ bays, onBooked }: Props) {
-  const [bayId, setBayId] = useState<number | ''>('')
-  const [name, setName] = useState('')
-  const [email, setEmail] = useState('')
+export function BookingForm({ simulators, user, cancelCount, onBooked }: Props) {
+  const [simulatorId, setSimulatorId] = useState('')
+  // null until the person types something, so the account details are used by default
+  const [typedName, setTypedName] = useState<string | null>(null)
+  const [typedEmail, setTypedEmail] = useState<string | null>(null)
   const [players, setPlayers] = useState(2)
-  const [start, setStart] = useState('')
-  const [duration, setDuration] = useState(60)
+  const [slot, setSlot] = useState<TimeSlot | null>(null)
+  const [attempts, setAttempts] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [booked, setBooked] = useState<Booking | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const selectedBay = bays.find((b) => b.id === bayId)
+  const name = typedName ?? user?.name ?? ''
+  const email = typedEmail ?? user?.email ?? ''
+  const selectedSimulator = simulators.find((s) => s.id === simulatorId)
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (bayId === '' || !start) return
+    if (!simulatorId || !slot) return
     setError(null)
+    setBooked(null)
     setSubmitting(true)
     try {
       const booking = await api.createBooking({
-        simulatorBayId: bayId,
+        golfSimulatorId: simulatorId,
         customerName: name,
         customerEmail: email,
         players,
-        startUtc: new Date(start).toISOString(),
-        durationMinutes: duration,
+        startUtc: slot.startUtc,
+        endUtc: slot.endUtc,
       })
       onBooked(booking)
-      setName('')
-      setEmail('')
-      setStart('')
+      setBooked(booking)
+      setTypedName(null)
+      setTypedEmail(null)
     } catch (err) {
       setError((err as Error).message)
     } finally {
       setSubmitting(false)
+      // The slot is gone now, or someone else took it, so load the free times again.
+      setSlot(null)
+      setAttempts((n) => n + 1)
     }
+  }
+
+  function chooseSimulator(id: string) {
+    setSimulatorId(id)
+    setSlot(null)
   }
 
   return (
     <form className="card form" onSubmit={handleSubmit}>
-      <h2>Book a bay</h2>
+      <h2>Book a golf simulator</h2>
       <label>
-        Bay
-        <select value={bayId} onChange={(e) => setBayId(Number(e.target.value))} required>
+        Golf simulator
+        <select value={simulatorId} onChange={(e) => chooseSimulator(e.target.value)} required>
           <option value="" disabled>
-            Choose a bay
+            Choose a golf simulator
           </option>
-          {bays.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name} (max {b.maxPlayers}, {b.hourlyPrice} kr/hour)
+          {simulators.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name} (max {s.maxPlayers}, {s.hourlyPrice} kr/hour)
             </option>
           ))}
         </select>
       </label>
       <label>
         Name
-        <input value={name} onChange={(e) => setName(e.target.value)} required />
+        <input value={name} onChange={(e) => setTypedName(e.target.value)} required />
       </label>
       <label>
         Email
-        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        <input type="email" value={email} onChange={(e) => setTypedEmail(e.target.value)} required />
       </label>
-      <div className="row">
-        <label>
-          Players
-          <input
-            type="number"
-            min={1}
-            max={selectedBay?.maxPlayers ?? 8}
-            value={players}
-            onChange={(e) => setPlayers(Number(e.target.value))}
-          />
-        </label>
-        <label>
-          Duration
-          <select value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-            <option value={60}>1 hour</option>
-            <option value={90}>1.5 hours</option>
-            <option value={120}>2 hours</option>
-            <option value={180}>3 hours</option>
-          </select>
-        </label>
-      </div>
       <label>
-        Start
-        <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} required />
+        Players
+        <input
+          type="number"
+          min={1}
+          max={selectedSimulator?.maxPlayers ?? 8}
+          value={players}
+          onChange={(e) => setPlayers(Number(e.target.value))}
+        />
       </label>
+      {simulatorId ? (
+        <TimeSlotPicker
+          simulatorId={simulatorId}
+          reloadKey={`${attempts}-${cancelCount}`}
+          selected={slot}
+          onSelect={setSlot}
+        />
+      ) : (
+        <p className="muted">Choose a golf simulator to see free times.</p>
+      )}
       {error && <p className="error">{error}</p>}
-      <button type="submit" disabled={submitting}>
+      {booked && (
+        <p className="success" role="status">
+          Booked {booked.golfSimulatorName}, {formatSlot(booked, booked.timeZone)}.
+        </p>
+      )}
+      <button type="submit" disabled={submitting || !slot}>
         {submitting ? 'Booking…' : 'Book now'}
       </button>
     </form>
